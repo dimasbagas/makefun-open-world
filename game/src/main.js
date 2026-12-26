@@ -9,10 +9,23 @@ const toastEl = document.getElementById('toast');
 const params = new URLSearchParams(location.search);
 
 const state = {
-  player: { x: 520, y: 1620, moving: false, mounted: false },
+  player: { x: 520, y: 1620, moving: false, mounted: false, face: 1 },
   npcs: NPCS, shards: 0, stop: 0, objective: landmarkById(QUEST_STOPS[0]),
-  bigMap: false, won: false, started: performance.now(), minutes: 0,
+  bigMap: false, won: false, started: performance.now(), minutes: 0, viewScale: 1,
 };
+// Responsive canvas: backing store matches the CSS box (x devicePixelRatio,
+// capped), and the world view width adapts to aspect so portrait phones see a
+// narrower slice at the same scale instead of a stretched 1280x800 picture.
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  const aspect = innerWidth / innerHeight;
+  const viewW = aspect >= 1.2 ? 1180 : aspect >= 0.8 ? 900 : 720;
+  state.viewScale = canvas.width / viewW;
+}
+addEventListener('resize', resize);
+resize();
 const keys = {};
 let toastUntil = 0;
 function toast(msg) { toastEl.textContent = msg; toastEl.style.opacity = 1; toastUntil = performance.now() + 3400; }
@@ -39,9 +52,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 canvas.addEventListener('pointerdown', e => { // click-to-walk target
   const r = canvas.getBoundingClientRect();
+  const vw = canvas.width / state.viewScale, vh = canvas.height / state.viewScale;
   state.clickTarget = {
-    x: state.player.x + (e.clientX - r.left) * (canvas.width / r.width) - canvas.width / 2,
-    y: state.player.y + (e.clientY - r.top) * (canvas.height / r.height) - canvas.height / 2,
+    x: state.player.x + (e.clientX - r.left) / r.width * vw - vw / 2,
+    y: state.player.y + (e.clientY - r.top) / r.height * vh - vh / 2,
   };
 });
 
@@ -78,6 +92,7 @@ function step(dt) {
   }
   const len = Math.hypot(dx, dy);
   p.moving = len > 0;
+  if (dx) p.face = dx > 0 ? 1 : -1;
   if (len) {
     const speed = (p.mounted ? 520 : keys.shift ? 330 : 215) * dt;
     p.x = Math.max(30, Math.min(WORLD.w - 30, p.x + dx / len * speed));
@@ -87,10 +102,10 @@ function step(dt) {
 
 // Screenshot poses: ?shot=map|route|shrine|win puts the game in that scene.
 const shot = params.get('shot');
-if (shot === 'route') { state.player = { x: 1250, y: 1080, moving: true, mounted: true }; state.shards = 2; state.stop = 2; state.objective = landmarkById('castle'); }
-if (shot === 'shrine') { state.player = { x: 1960, y: 1760, moving: false, mounted: false }; state.shards = 5; state.stop = 5; state.objective = landmarkById(QUEST_END); }
-if (shot === 'map') { state.bigMap = true; state.player = { x: 1500, y: 1200, moving: false, mounted: true }; state.shards = 3; state.stop = 3; state.objective = landmarkById('falls'); }
-if (shot === 'win') { state.player = { x: 2050, y: 1760, moving: false, mounted: false }; state.shards = 5; state.stop = 5; state.won = true; state.objective = null; state.minutes = 6; }
+if (shot === 'route') { state.player = { x: 1780, y: 1840, moving: true, mounted: true, face: 1 }; state.shards = 2; state.stop = 2; state.objective = landmarkById('castle'); }
+if (shot === 'shrine') { state.player = { x: 1960, y: 1760, moving: false, mounted: false, face: 1 }; state.shards = 5; state.stop = 5; state.objective = landmarkById(QUEST_END); }
+if (shot === 'map') { state.bigMap = true; state.player = { x: 520, y: 1620, moving: false, mounted: false, face: 1 }; state.shards = 3; state.stop = 3; state.objective = landmarkById('falls'); }
+if (shot === 'win') { state.player = { x: 2050, y: 1760, moving: false, mounted: false, face: 1 }; state.shards = 5; state.stop = 5; state.won = true; state.objective = null; state.minutes = 6; }
 if (shot) toast('🔥 Ember shard collected! Follow the golden route.');
 
 let last = performance.now();
@@ -99,9 +114,10 @@ function frame(now) {
   if (!shot) step(dt);
   if (now > toastUntil) toastEl.style.opacity = 0;
   questEl.innerHTML = questText();
+  const vw = canvas.width / state.viewScale, vh = canvas.height / state.viewScale;
   const cam = {
-    x: Math.max(0, Math.min(WORLD.w - canvas.width, state.player.x - canvas.width / 2)),
-    y: Math.max(0, Math.min(WORLD.h - canvas.height, state.player.y - canvas.height / 2)),
+    x: Math.max(0, Math.min(WORLD.w - vw, state.player.x - vw / 2)),
+    y: Math.max(0, Math.min(WORLD.h - vh, state.player.y - vh / 2)),
   };
   drawWorld(ctx, cam, state, now);
   requestAnimationFrame(frame);

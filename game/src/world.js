@@ -38,9 +38,29 @@ export function seededScatter(seed, count, avoid) {
   return out;
 }
 
-export const TREES = seededScatter(12345, 420, LANDMARKS);
+export const TREES = seededScatter(12345, 520, LANDMARKS);
 export const ROCKS = seededScatter(67890, 130, LANDMARKS);
-export const FLOWERS = seededScatter(24680, 260, []);
+export const FLOWERS = seededScatter(24680, 700, []);
+export const GRASS = seededScatter(13579, 1500, []);
+// Cozy props scattered deterministically: kind picked from hue.
+export const PROPS = seededScatter(97531, 240, LANDMARKS).map(p => ({
+  ...p,
+  kind: ['bush', 'bush', 'mushroom', 'stump', 'barrel', 'crate', 'lamp', 'sign', 'hay', 'bush'][Math.floor(p.hue * 10) % 10],
+}));
+// Ponds with sandy rims (falls pond is drawn at the landmark itself).
+export const PONDS = [
+  { x: 1180, y: 620, rx: 150, ry: 88 },
+  { x: 620, y: 1250, rx: 120, ry: 72 },
+  { x: 2150, y: 1450, rx: 135, ry: 80 },
+  { x: 2980, y: 420, rx: 110, ry: 66 },
+];
+// Fence runs (x1,y1 -> x2,y2) around village fields and the market.
+export const FENCES = [
+  [300, 1560, 300, 1960], [300, 1960, 760, 1960], [760, 1560, 760, 1960],
+  [880, 1330, 1240, 1330], [1240, 1330, 1240, 1660],
+  [1880, 1680, 1880, 2020], [1880, 2020, 2240, 2020],
+  [640, 760, 1020, 760], [1020, 760, 1020, 1040],
+];
 
 // Roads connect the landmarks in a loop the cart can follow.
 export const ROADS = [
